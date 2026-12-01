@@ -8,10 +8,13 @@ Endpoints:
   GET /bc/custom-connector/sales-invoice-headers         — list
   GET /bc/custom-connector/sales-invoice-headers/{id}    — get single record by SystemId
 
-Fields: id, no, orderNo, externalDocumentNo, sellToCustomerNo, billToCustomerNo, shipToCode, salespersonCode, locationCode, postingDate, orderDate, documentDate, dueDate, paymentTermsCode, pricesIncludingVat, amount, amountIncludingVat, invoiceDiscountAmount, cancelled, corrective, closed, companyName, lastModifiedDateTime.
+Fields: id, no, orderNo, externalDocumentNo, yourReference, grNo, drNo, sellToCustomerNo, billToCustomerNo, shipToCode, salespersonCode, locationCode, postingDate, orderDate, documentDate, dueDate, paymentTermsCode, pricesIncludingVat, amount, amountIncludingVat, invoiceDiscountAmount, cancelled, corrective, closed, companyName, lastModifiedDateTime.
 Posted invoices only. no is the natural key and equals documentNo on the Sales Invoice Lines stream. amount,
 amountIncludingVat, invoiceDiscountAmount, cancelled, corrective and closed are FlowFields calculated by the AL page.
 pricesIncludingVat says whether the line amounts include VAT.
+yourReference (SI number), grNo (goods receipt number) and drNo (DR number) feed the SBIC Summary for Counter
+Receipt report; grNo and drNo come from the RGMC Business Central Ext fields 50250 / 50251 (blank if absent).
+The route passes every field through as BC returns it.
 """
 import logging
 from typing import Any, Dict, List, Optional
