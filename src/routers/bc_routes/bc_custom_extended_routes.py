@@ -15,8 +15,11 @@ from src.services.bc_functions import (
     call_rgmc_v2_table,
     get_all_companies_cached,
     rgmc_v2_get_record,
+    rgmc_v2_update_record,
+    rgmc_v2_create_record,
 )
 from src.services.price_firestore_service import get_item_ledger_entries_from_firestore
+from src.models.bc_models.rgmc_transfer_receipt_models import TransferLineReceiveUpdate, TransferReceiptRequestCreate
 
 logger = logging.getLogger("bc_routes.custom_extended")
 
@@ -657,6 +660,65 @@ def get_transfer_line(record_id: str, company: Optional[str] = _COMPANY_Q):
         raise
     except Exception as e:
         logger.error(f"Error fetching transfer line {record_id}: {e}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+
+@bc_custom_extended_router.patch("/transfer-lines/{record_id}", tags=[_TAG_TRANSFER], summary="Set Qty. to Receive on a Transfer Line (Pag50328)")
+def update_transfer_line_receive(
+    record_id: str,
+    body: TransferLineReceiveUpdate,
+    company: Optional[str] = Query(None, description="BC company name (defaults to BC_COMPANY env var). 'ALL' is not valid for a write."),
+):
+    """Set `qtyToReceive` on a Transfer Line ahead of posting a transfer-receipt-request for its header.
+
+    This field has no Released-status guard on the AL side (unlike Transfer Header),
+    so it can be set even when the parent Transfer Order is Released.
+    """
+    try:
+        company_name = company or config.BC_COMPANY
+        if company_name.upper() == "ALL":
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="A specific company is required for this write, not 'ALL'.")
+        payload = body.model_dump(exclude_none=True)
+        http_status, data = rgmc_v2_update_record("transferLines", record_id, payload, company_name=company_name)
+        if http_status == 404:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transfer Line not found")
+        if http_status not in (200, 201):
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Business Central returned {http_status}: {data}")
+        return data
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error updating qtyToReceive on transfer line {record_id}: {e}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+
+@bc_custom_extended_router.post("/transfer-receipt-requests", tags=[_TAG_TRANSFER], summary="Post a Transfer Receipt via a receipt request (Pag50908)")
+def create_transfer_receipt_request(
+    body: TransferReceiptRequestCreate,
+    company: Optional[str] = Query(None, description="BC company name (defaults to BC_COMPANY env var). 'ALL' is not valid for a write."),
+):
+    """Create a `transferReceiptRequests` record (RGMC Tfr Receipt Request API v2, Pag50908).
+
+    Set each line's `qtyToReceive` via PATCH /transfer-lines/{id} first. The AL
+    `OnInsertRecord` trigger behind this entity then releases the Transfer Order
+    if needed, posts the receipt using whatever quantities are already on the
+    lines, stamps discrepancyType/comment onto the resulting Transfer Receipt
+    Header, and returns the inserted record (including `receiptNo`) per standard
+    REST POST semantics.
+    """
+    try:
+        company_name = company or config.BC_COMPANY
+        if company_name.upper() == "ALL":
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="A specific company is required for this write, not 'ALL'.")
+        payload = body.model_dump(exclude_none=True)
+        http_status, data = rgmc_v2_create_record("transferReceiptRequests", payload, company_name=company_name)
+        if http_status not in (200, 201):
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Business Central returned {http_status}: {data}")
+        return data
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error creating transfer receipt request for header {body.transferOrderNo}: {e}")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
 
 

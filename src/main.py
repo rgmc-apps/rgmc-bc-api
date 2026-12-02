@@ -35,6 +35,8 @@ from src.routers import (
     rgmc_sales_return_order_v2_router,
     rgmc_sales_order_v2_router,
     rgmc_warehouse_activity_v2_router,
+    rgmc_pull_out_header_router,
+    rgmc_pull_out_line_router,
     task_router,
     item_price_firestore_router,
     rgmc_price_list_header_router,
@@ -356,6 +358,8 @@ try:
     api.include_router(rgmc_sales_return_order_v2_router)
     api.include_router(rgmc_sales_order_v2_router)
     api.include_router(rgmc_warehouse_activity_v2_router)
+    api.include_router(rgmc_pull_out_header_router)
+    api.include_router(rgmc_pull_out_line_router)
     api.include_router(task_router)
     api.include_router(item_price_firestore_router)
     api.include_router(rgmc_price_list_header_router)
