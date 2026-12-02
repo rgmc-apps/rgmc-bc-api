@@ -242,11 +242,16 @@ def get_prices_from_firestore(
     #   - exact_only=False → prefix range query via (company, productNo) composite index.
     if product_no and not product_nos:
         pno_upper = product_no.upper()
-        doc_ref = db.collection(collection).document(f"{company}_{pno_upper}")
-        doc = _retry_transient(lambda: doc_ref.get(retry=_NO_RETRY), f"get_prices_from_firestore doc get ({product_no!r})")
-        if doc.exists:
-            data = doc.to_dict()
-            return [data] if _passes(data) else []
+        # Firestore document IDs can't contain "/" — a garbage product_no (e.g. a
+        # scanned URL) would otherwise split into an odd number of path segments and
+        # raise "A document must have an even number of path elements" instead of a
+        # clean miss. Skip straight to the field-query paths below, which are immune.
+        if "/" not in pno_upper:
+            doc_ref = db.collection(collection).document(f"{company}_{pno_upper}")
+            doc = _retry_transient(lambda: doc_ref.get(retry=_NO_RETRY), f"get_prices_from_firestore doc get ({product_no!r})")
+            if doc.exists:
+                data = doc.to_dict()
+                return [data] if _passes(data) else []
         if exact_only:
             return []
         # Not an exact hit — run a prefix range query so partial searches (e.g. "A0934")
