@@ -17,6 +17,7 @@ from .item_category_models import ItemCategoryCreate, ItemCategoryUpdate
 from .item_price_models import ItemPriceCreate, ItemPriceUpdate
 from .rgmc_company_v2_models import RgmcCompanySettingResponse, RgmcCompanySettingUpdate
 from .rgmc_customer_v2_models import RgmcCustomerV2Response, RgmcCustomerV2Create, RgmcCustomerV2Update
+from .rgmc_item_reference_v2_models import RgmcItemReferenceV2Response, RgmcItemReferenceV2Create
 from .food_models import (
     FoodSalesOrderCreate,
     FoodSalesOrderLineCreate,
@@ -59,6 +60,8 @@ __all__ = [
     "RgmcCustomerV2Response",
     "RgmcCustomerV2Create",
     "RgmcCustomerV2Update",
+    "RgmcItemReferenceV2Response",
+    "RgmcItemReferenceV2Create",
     "FoodSalesOrderCreate",
     "FoodSalesOrderLineCreate",
     "FoodSalesOrderResult",

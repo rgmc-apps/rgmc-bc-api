@@ -7,10 +7,11 @@ caption text as-is (e.g. `reference_type=Bar Code`).
 import logging
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Body, HTTPException, Query, status
 
 from src import config
-from src.services.bc_functions import call_rgmc_v2_table, odata_escape, rgmc_v2_get_record
+from src.services.bc_functions import call_rgmc_v2_table, odata_escape, rgmc_v2_create_record, rgmc_v2_get_record
+from src.models.bc_models import RgmcItemReferenceV2Create
 
 logger = logging.getLogger("bc_routes.rgmc_item_reference_v2")
 
@@ -66,6 +67,28 @@ def list_rgmc_item_references_v2(
         raise
     except Exception as e:
         logger.error(f"Error listing RGMC item references v2: {e}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+
+@rgmc_item_reference_v2_router.post("", summary="Create RGMC Item Reference v2", status_code=status.HTTP_201_CREATED)
+def create_rgmc_item_reference_v2(
+    body: RgmcItemReferenceV2Create = Body(...),
+    company: Optional[str] = Query(None, description="BC company name (defaults to BC_COMPANY env var)"),
+):
+    try:
+        http_status, data = rgmc_v2_create_record(
+            _TABLE, body.model_dump(exclude_none=True), company_name=company or config.BC_COMPANY
+        )
+        if http_status not in (200, 201):
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Business Central returned {http_status}: {data}",
+            )
+        return data
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error creating RGMC item reference v2: {e}")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
 
 
