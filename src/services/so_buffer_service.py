@@ -40,6 +40,22 @@ Collections (named per config.GCP_ENV, matching rgmc-worker-pool's src/services/
                                 resolution. The /reconcile page uses it to move a SKU
                                 group out of the Items (SKU) tab into its own Inactive
                                 Items tab and drop it from the SKU resolved/total counts.
+  so_buffer_inactive_pos_{env} — whole buffered PO ref numbers a human has marked
+                                inactive — e.g. a PO whose true origin company (Manila
+                                Taste Curators / MTC) has no BC company configured at
+                                all, so it can never become a real BC Sales Order no
+                                matter how well its SKU/branch/customer dimensions
+                                resolve. Coarser than so_buffer_inactive_skus_{env}:
+                                marking the WHOLE PO inactive here (not one SKU/branch/
+                                customer at a time) is what actually keeps its lines out
+                                of the Items/Branch/Customer tabs' active counts without
+                                a human having to mark every dimension separately and
+                                risk confusing a genuinely-resolvable SBIC item with an
+                                MTC one that merely shares the same raw SKU code.
+                                Consumed by rgmc-worker-pool the same way inactive SKUs
+                                are (see _resolve_valid_lines's dropped_inactive) —
+                                an inactive PO is skipped entirely on every reprocess
+                                pass, never retried, never re-buffered.
   so_buffer_history_{env}    — an APPEND-ONLY log of every PO a manual reprocess-buffer
                                 run touched: {po_ref, header, lines, company, outcome
                                 ("resolved"/"still_buffered"/"failed"), so_number, run_id,
@@ -175,6 +191,10 @@ def _bridge_run_history_collection() -> str:
 
 def _inactive_skus_collection() -> str:
     return f"so_buffer_inactive_skus_{_env_slug()}"
+
+
+def _inactive_pos_collection() -> str:
+    return f"so_buffer_inactive_pos_{_env_slug()}"
 
 
 def _history_collection() -> str:
@@ -797,6 +817,38 @@ def unmark_sku_inactive(doc_id: str) -> None:
     """Reactivate a SKU previously marked inactive (undo mark_sku_inactive)."""
     _firestore().collection(_inactive_skus_collection()).document(doc_id).delete()
     logger.info(f"so_buffer_inactive_skus: reactivated {doc_id!r}")
+
+
+def _po_doc_id(po_ref: str) -> str:
+    safe_ref = "".join(c if c.isalnum() else "_" for c in po_ref.strip().upper())
+    return safe_ref[:1500]  # Firestore document ID length limit is 1500 bytes
+
+
+def list_inactive_pos() -> List[Dict[str, Any]]:
+    """Return every PO ref marked inactive, as {"id": doc_id, **doc_data}."""
+    db = _firestore()
+    return [{"id": doc.id, **(doc.to_dict() or {})} for doc in db.collection(_inactive_pos_collection()).stream()]
+
+
+def mark_po_inactive(po_ref: str, marked_by: str) -> Dict[str, Any]:
+    """Upsert one whole buffered PO ref as inactive — see this module's own docstring
+    (so_buffer_inactive_pos_{env}) for why this is coarser than mark_sku_inactive."""
+    doc_id = _po_doc_id(po_ref)
+    doc_ref = _firestore().collection(_inactive_pos_collection()).document(doc_id)
+    payload = {
+        "po_ref": po_ref,
+        "marked_by": marked_by,
+        "marked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    doc_ref.set(payload)
+    logger.info(f"so_buffer_inactive_pos: marked {doc_id!r} inactive (by {marked_by!r})")
+    return {"id": doc_id, **payload}
+
+
+def unmark_po_inactive(doc_id: str) -> None:
+    """Reactivate a PO previously marked inactive (undo mark_po_inactive)."""
+    _firestore().collection(_inactive_pos_collection()).document(doc_id).delete()
+    logger.info(f"so_buffer_inactive_pos: reactivated {doc_id!r}")
 
 
 def list_buffer_history(

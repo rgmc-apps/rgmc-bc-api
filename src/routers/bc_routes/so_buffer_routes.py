@@ -36,6 +36,7 @@ from src.services.so_buffer_service import (
     record_manual_handoff,
     list_customer_shipto_fix_history,
     list_customer_shipto_fixes,
+    list_inactive_pos,
     list_inactive_skus,
     list_missing_item_fix_history,
     list_missing_item_fixes,
@@ -43,12 +44,14 @@ from src.services.so_buffer_service import (
     list_reference,
     list_shipto_fix_history,
     list_shipto_fixes,
+    mark_po_inactive,
     mark_sku_inactive,
     queue_customer_shipto_fix,
     queue_missing_item_fix,
     queue_shipto_fix,
     record_history_entry,
     save_override,
+    unmark_po_inactive,
     unmark_sku_inactive,
 )
 
@@ -297,6 +300,50 @@ def delete_inactive_sku(doc_id: str):
         unmark_sku_inactive(doc_id)
     except Exception as e:
         logger.error(f"Error reactivating SKU {doc_id}: {e}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+
+@so_buffer_router.get(
+    "/inactive-pos",
+    summary="List PO refs marked inactive (whole-order exclusion, coarser than inactive-skus)",
+)
+def get_inactive_pos():
+    try:
+        rows = list_inactive_pos()
+        return {"data": rows, "total": len(rows)}
+    except Exception as e:
+        logger.error(f"Error listing inactive POs: {e}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+
+@so_buffer_router.post(
+    "/inactive-pos",
+    summary="Mark a whole buffered PO ref inactive — excluded entirely from every reconcile tab and every future reprocess pass",
+    status_code=status.HTTP_201_CREATED,
+)
+def post_inactive_po(
+    po_ref: str = Body(..., embed=True, description="poRefNumber of the buffered order to exclude"),
+    marked_by: str = Body("", embed=True, description="Who marked this inactive (free text)"),
+):
+    if not po_ref.strip():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="po_ref must not be blank")
+    try:
+        return mark_po_inactive(po_ref, marked_by)
+    except Exception as e:
+        logger.error(f"Error marking PO inactive: {e}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+
+@so_buffer_router.delete(
+    "/inactive-pos/{doc_id}",
+    summary="Reactivate a PO (undo mark-inactive)",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_inactive_po(doc_id: str):
+    try:
+        unmark_po_inactive(doc_id)
+    except Exception as e:
+        logger.error(f"Error reactivating PO {doc_id}: {e}")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
 
 
