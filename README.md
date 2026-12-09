@@ -346,8 +346,9 @@ cp .env.example .env
 | `BC_TENANT_ID` | `.env` | ✅ | — | Azure AD tenant GUID |
 | `BC_SCOPE` | `.env` | — | `https://api.businesscentral.dynamics.com/.default` | OAuth2 scope for BC API |
 | `BC_AUTH_URL` | `.env` | — | `https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token` | Azure AD token endpoint |
-| `BC_ENVIRONMENT` | `.env` | — | `UAT` | BC environment name (e.g. `Production`, `UAT`) |
+| `BC_ENVIRONMENT` | — | _(derived, not settable)_ | — | BC environment name, derived from `GCP_ENV` (`Production` → `Production`, else `UAT`) — not an independent env var |
 | `BC_COMPANY` | `.env` | — | `CGI` | Default BC company name for all requests |
+| `GCP_ENV` | `.env` | — | `Staging` | `Production` or `Staging` — namespaces GCS/Firestore paths and selects which BC environment every BC call targets (via `BC_ENVIRONMENT`) |
 | `API_TAG_VERSION` | `.env` | — | `0.1.0` | API version shown in Swagger title and `/healthcheck` |
 | `PROJECT_ID` | `.env` | — | `RGMC0001` | Internal project identifier |
 | `DEVELOPER_EMAIL` | `.env` | — | _(blank)_ | Address to receive 500/502 error alerts; leave blank to disable |
