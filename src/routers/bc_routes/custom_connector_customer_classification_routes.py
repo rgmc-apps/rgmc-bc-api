@@ -9,8 +9,19 @@ Endpoints:
   GET /bc/custom-connector/customer-classifications/{id}    — get single record by SystemId
 
 Fields: id, number, name, deptCode, subDeptCode, classCode, salespersonCode, territoryCode, customerPriceGroup, customerDiscGroup, paymentTermsCode, pricesIncludingVat, blocked, companyName, lastModifiedDateTime.
+Since app 1.0.4.4 the page also carries the stored Customer Card fields (General, Address & Contact, Invoicing, Payments,
+Shipping): name2, searchName, icPartnerCode, privacyBlocked, responsibilityCenter, documentSendingProfile,
+lastDateModified, disableSearchByName, dateOpen, storeStatus, prodShelfLife, mobilePhoneNo, faxNo, languageCode,
+formatRegion, primaryContactNo, contactName, billToCustomerNo, eoriNumber, gln, useGlnInElectronicDocument,
+copySellToAddrToQteFrom, registrationNumber, genBusPostingGroup, vatBusPostingGroup, customerPostingGroup, allowLineDisc,
+invoiceDiscCode, prepaymentPercent, partnerType, intrastatPartnerType, whtBusinessPostingGroup, businessStyle,
+applicationMethod, paymentMethodCode, reminderTermsCode, finChargeTermsCode, cashFlowPaymentTermsCode, printStatements,
+lastStatementNo, blockPaymentTolerance, preferredBankAccountCode, excludeFromPmtPractices, shipToCode, locationCode,
+combineShipments, reserve, shippingAdvice, shipmentMethodCode, shippingAgentCode, shippingAgentServiceCode, shippingTime,
+baseCalendarCode. The route passes every page field through, so no code change was needed for them.
 number (Customer No.) is the natural key. deptCode, subDeptCode and classCode are integers added to Customer by RGMC Base
-Extension; no other customer API page publishes them.
+Extension; no other customer API page publishes them. whtBusinessPostingGroup and businessStyle come from the PHTAX
+extension; dateOpen, storeStatus and prodShelfLife from RGMC Business Central Ext.
 """
 import logging
 from typing import Any, Dict, List, Optional

@@ -1333,6 +1333,62 @@ def get_item_ledger_entry(record_id: str, company: Optional[str] = _COMPANY_Q):
 
 
 # ---------------------------------------------------------------------------
+# Sales Line Tracking — Page 50355
+# ---------------------------------------------------------------------------
+
+_TAG_SALES_TRACKING = "BC Custom Extended — Sales Line Tracking"
+
+_OPEN_TRACKING_SELECT = "entryNo,documentNo,lineNo,itemNo,locationCode,lotNo,serialNo,expirationDate,quantityBase"
+
+
+@bc_custom_extended_router.get(
+    "/sales-line-tracking-lines/open",
+    tags=[_TAG_SALES_TRACKING],
+    summary="List open outbound sales-line lot tracking, all items (Pag50355) — live",
+)
+def list_open_sales_line_tracking(
+    company: str = Query(..., description="BC company name (exact, not 'ALL')."),
+    location_code: Optional[str] = Query(None, description="Filter by locationCode (exact match)."),
+    limit: int = Query(5000, ge=1, le=20000, description="Max records to return in this page."),
+    offset: int = Query(0, ge=0, description="Records to skip before this page."),
+):
+    """Every lot/serial tracking line of a sales line that has not been posted yet, for all items at once.
+
+    Source: Reservation Entry (table 337) where Source Type = Sales Line, via page 50355.
+    BC deletes these entries when the line is shipped or the document is deleted, so every
+    row here is demand still to leave the warehouse. Only outbound lines are returned
+    (`quantityBase lt 0`): sales orders and quotes carry a negative quantity, return orders
+    and credit memos a positive one, and those add stock rather than reserve it.
+
+    Read live (never cached); ordered by the page key (Entry No.), so limit/offset pages
+    are stable. Response: `{data: [...]}` with entryNo, documentNo, lineNo, itemNo,
+    locationCode, lotNo, serialNo, expirationDate, quantityBase (negative, base unit).
+    """
+    if company.upper() == "ALL":
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="company must be a specific company, not 'ALL'.")
+    try:
+        filters = ["quantityBase lt 0"]
+        if location_code:
+            filters.append(f"locationCode eq '{location_code.strip().replace(chr(39), chr(39) * 2)}'")
+        http_status, data = call_rgmc_v2_table(
+            "salesLineTrackingLines",
+            company_name=company,
+            odata_filter=" and ".join(filters),
+            select=_OPEN_TRACKING_SELECT,
+            top=limit,
+            skip=offset,
+        )
+        if http_status != 200:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Business Central returned {http_status}: {data}")
+        return {"data": data.get("value", [])}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error listing open sales-line tracking for {company}: {e}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+
+# ---------------------------------------------------------------------------
 # Sales Shipments — Page 50340
 # ---------------------------------------------------------------------------
 
