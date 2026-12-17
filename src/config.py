@@ -9,13 +9,7 @@ BC_TENANT_ID = os.getenv("BC_TENANT_ID", "")
 BC_SCOPE = os.getenv("BC_SCOPE", "https://api.businesscentral.dynamics.com/.default")
 BC_AUTH_URL = os.getenv("BC_AUTH_URL", f"https://login.microsoftonline.com/{os.getenv('BC_TENANT_ID', '')}/oauth2/v2.0/token")
 
-GCP_ENV = os.getenv("GCP_ENV", "Staging")  # "Production" or "Staging" — namespaces GCS blob paths, and below
-
-# BC_ENVIRONMENT is derived from GCP_ENV, not its own independent env var — a
-# single source of truth so a deployment can never end up with the two
-# mismatched (e.g. a Production Cloud Run deploy silently reading BC's UAT
-# sandbox because BC_ENVIRONMENT was set, or left unset, separately).
-BC_ENVIRONMENT = "Production" if GCP_ENV.strip().lower() == "production" else "UAT"
+BC_ENVIRONMENT = os.getenv("BC_ENVIRONMENT", "UAT")
 BC_COMPANY = os.getenv("BC_COMPANY", "CGI")
 # Comma-separated list of companies to preload at startup (e.g. "RGMC,CGI").
 # Falls back to BC_COMPANY if not set.
@@ -39,6 +33,7 @@ TASK_SECRET = os.getenv("TASK_SECRET", "")
 
 # Cloud Storage catalog persistence (Layer 2B)
 GCS_CATALOG_BUCKET = os.getenv("GCS_CATALOG_BUCKET", "")
+GCP_ENV = os.getenv("GCP_ENV", "Staging")  # "Production" or "Staging" — namespaces GCS blob paths
 
 # Error notification email (leave blank to disable)
 developer_email = os.getenv("DEVELOPER_EMAIL", "")
