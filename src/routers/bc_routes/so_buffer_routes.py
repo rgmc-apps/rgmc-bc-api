@@ -280,11 +280,12 @@ def get_inactive_skus():
 def post_inactive_sku(
     key: str = Body(..., embed=True, description="Raw SKU code (or description, for a blank-SKU group) to exclude"),
     marked_by: str = Body("", embed=True, description="Who marked this inactive (free text)"),
+    reason: str = Body("", embed=True, description="Optional reason code, e.g. 'document_ai_mistake' for a line Document AI mis-extracted from a branch/warehouse label rather than a real product"),
 ):
     if not key.strip():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="key must not be blank")
     try:
-        return mark_sku_inactive(key, marked_by)
+        return mark_sku_inactive(key, marked_by, reason or None)
     except Exception as e:
         logger.error(f"Error marking SKU inactive: {e}")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))

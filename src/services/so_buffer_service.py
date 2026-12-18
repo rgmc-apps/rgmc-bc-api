@@ -794,12 +794,18 @@ def list_inactive_skus() -> List[Dict[str, Any]]:
     return [{"id": doc.id, **(doc.to_dict() or {})} for doc in db.collection(_inactive_skus_collection()).stream()]
 
 
-def mark_sku_inactive(key: str, marked_by: str) -> Dict[str, Any]:
+def mark_sku_inactive(key: str, marked_by: str, reason: str | None = None) -> Dict[str, Any]:
     """Upsert one raw SKU code (or description, for a blank-SKU group) as inactive.
 
     Reuses save_override's doc-id scheme (type "sku") so the two collections stay
     trivially joinable by key, though they're kept separate on purpose: this is an
     exclusion flag with no BC record attached, not a resolved link.
+
+    reason is optional free text (e.g. "document_ai_mistake" for a line Document AI
+    mis-extracted from a branch/warehouse label rather than a real product) —
+    omitted from the stored doc entirely when blank, so every pre-existing inactive
+    entry (marked before this field existed) just reads as "no reason given" rather
+    than getting a spurious empty-string value.
     """
     doc_id = _override_doc_id("sku", key)
     doc_ref = _firestore().collection(_inactive_skus_collection()).document(doc_id)
@@ -808,6 +814,8 @@ def mark_sku_inactive(key: str, marked_by: str) -> Dict[str, Any]:
         "marked_by": marked_by,
         "marked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
+    if reason:
+        payload["reason"] = reason
     doc_ref.set(payload)
     logger.info(f"so_buffer_inactive_skus: marked {doc_id!r} inactive (by {marked_by!r})")
     return {"id": doc_id, **payload}
