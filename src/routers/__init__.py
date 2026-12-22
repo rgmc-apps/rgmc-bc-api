@@ -51,6 +51,7 @@ from .bc_routes import (
     custom_connector_retail_product_group_extended_router,
     custom_connector_sales_shipment_header_router,
     custom_connector_sales_header_archive_router,
+    custom_connector_deleted_sales_doc_router,
     custom_connector_sales_invoice_header_router,
     custom_connector_sales_invoice_line_router,
     custom_connector_sales_order_header_router,
